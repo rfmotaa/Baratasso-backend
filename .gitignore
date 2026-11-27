@@ -1,0 +1,7 @@
+.env
+node_modules
+data/
+.playwright-mcp/
+temp/
+# o site tem repositório próprio (frontend/.git, ligado à Vercel)
+frontend/

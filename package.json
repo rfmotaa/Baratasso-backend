@@ -1,0 +1,30 @@
+{
+  "name": "baratasso",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "auth": "node mercado-livre/src/ml.mjs",
+    "collect": "node --no-warnings mercado-livre/src/collect.mjs",
+    "scrape": "node --no-warnings mercado-livre/src/scrape.mjs",
+    "links": "node --no-warnings mercado-livre/src/linkbuilder.mjs",
+    "export": "node --no-warnings mercado-livre/src/export.mjs",
+    "publish": "node scripts/publicar.mjs",
+    "daily": "node --no-warnings scripts/daily.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rfmotaa/Baratasso.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/rfmotaa/Baratasso/issues"
+  },
+  "homepage": "https://github.com/rfmotaa/Baratasso#readme",
+  "dependencies": {
+    "playwright": "^1.65.1"
+  }
+}
