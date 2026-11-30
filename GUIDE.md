@@ -21,7 +21,7 @@ mercado-livre/   busca de produtos (Apify) e links de afiliado (linkbuilder do M
                  config.mjs (caminhos/.env); obsoletos: scrape.mjs (Playwright) e ml.mjs (OAuth da API do ML)
   data/          saudeBeleza.db (um banco por nicho), raw/ (resposta bruta do Apify), tokens.json (OAuth antigo); fora do git
 frontend/        site vitrine, REPOSITÓRIO PRÓPRIO ligado à Vercel (frontend/.git): index.html (lê produtos.json), produtos.json (gerado pela rotina), logo.png
-whatsapp/        envio automático nos grupos (ainda não implementado)
+whatsapp/        envio nos grupos via WAHA: docker-compose.yml, enviar.mjs (config no .env da raiz)
 scripts/daily.mjs   rotina diária: roda os passos em sequência (npm run daily)
 temp/              arquivos manuais/temporários (fora do git); hoje só legado dos testes
 .env               segredos: APIFY_TOKEN, ML_SSID, ML_TAG (+ ML_CLIENT_* do OAuth antigo); fora do git, modelo em .env.example
@@ -50,6 +50,8 @@ Cada nicho do ML tem **o seu próprio banco** (ex.: `mercado-livre/data/saudeBel
 | `npm run links -- saude_beleza verificar` | Reenvia todos e só compara com o banco (não grava) |
 | `npm run export` | Gera `frontend/produtos.json` a partir dos bancos (só produtos com link de afiliado) |
 | `npm run publish` | Commit e push só do `frontend/produtos.json` (a Vercel redeploya); sem mudança, não faz nada |
+| `npm run waha` / `npm run waha:stop` | Sobe/para o WAHA (Docker) lendo o `.env` da raiz |
+| `npm run wpp -- grupos \| teste \| ensaio \| enviar \| loop` | Envio no WhatsApp via WAHA (ver seção 4): `ensaio` só imprime a mensagem, `loop` envia 1 produto a cada X-Y min aleatórios dentro do horário. Padrão 10-15 min e 8h-22h (`WPP_INTERVALO` e `WPP_HORARIO` no `.env`); opções `--intervalo=5-20 --horario=8-22 --max=N --duracao=MIN`; ex. de teste: `npm run wpp -- loop saude_beleza --intervalo=5-20 --duracao=30` |
 | `npm run daily` | **Rotina diária completa**: coleta, links, exportação e publicação do site, parando no primeiro erro |
 | `npm run scrape ...` | Obsoleto (Playwright/importação manual); preço vem do Apify e links do linkbuilder |
 
@@ -246,12 +248,30 @@ Caso o grupo fique grande, é necessário e possível que haja mais de um grupo 
 
 > Ponto de verificação se é possível automatizar o envio de mensagens em determinados grupos. Por enquanto, manual.
 
-### Resultado da pesquisa (ainda sem código em `whatsapp/`)
+### Resultado da pesquisa e solução escolhida: WAHA
 
-- **Dá para postar em grupos** com bibliotecas não oficiais (Baileys, Evolution API, WAHA), mas elas **violam os termos do WhatsApp** e há [relatos de banimentos em massa](https://github.com/WhiskeySockets/Baileys/issues/1869), inclusive de bots antigos. Envio em velocidade de máquina, sem intervalos aleatórios, é um gatilho típico. O intervalo de 10 a 15 minutos ajuda, mas não elimina o risco.
-- **API oficial (Cloud API da Meta):** risco de ban quase nulo, mas exige conta Meta Business e caso de uso aprovado, e o suporte a grupos é limitado (informação de fonte de fornecedor concorrente, **conferir na documentação da Meta**).
-- **Recomendação:** ao automatizar, usar um **número secundário** e não o da marca. Até lá, o envio é semi-manual: o script entrega a mensagem pronta e você cola no grupo.
-- **Entrada prevista:** os bancos por nicho (`affiliate_url`, preços, `sent_at`), com os 4 templates da seção 2.
+- **API oficial da Meta não serve:** grupos limitados a 8 participantes, exige elegibilidade alta (100 mil conversas e/ou conta oficial com selo) e marketing exige templates aprovados. (Fontes de integradores; conferir na documentação da Meta.)
+- **Bibliotecas não oficiais violam os termos do WhatsApp** e podem banir o número sem aviso; o risco depende do comportamento (volume, conteúdo repetido, denúncias, número novo). Usar **número secundário**, nunca o da marca.
+- **WAHA** ([waha.devlike.pro](https://waha.devlike.pro/)): servidor em Docker que o nosso script chama por HTTP. Desde a versão 2026.6.1 o antigo plano Plus virou parte do Core gratuito (sessões ilimitadas, mídia), segundo o site. A própria documentação avisa que não é totalmente seguro e que spam leva a banimento, mesmo em grupo.
+- **Detalhes confirmados na documentação (nada testado ao vivo ainda):** envio por `POST /api/sendImage` (foto + legenda) e `/api/sendText`; id de grupo `...@g.us` pela lista `GET /api/{sessão}/groups`; "digitando" por `POST /api/{sessão}/presence`; a foto **precisa ser JPEG** (o WAHA não converte; o script converte o webp do ML com ffmpeg); chave de API no header `X-Api-Key`.
+- **Não confirmado:** formato exato da resposta de `/groups` (depende da engine; o script lê `id`/`subject` e tenta alternativas), se o número precisa ser membro do grupo (provavelmente sim), qual engine é melhor (padrão WEBJS; a doc sugere GOWS para automação confiável, testar).
+
+### Como usar (primeira vez)
+
+Tudo fica no `.env` da raiz (fora do git; modelo em `.env.example`).
+
+1. **Preencher o `.env`** (bloco WhatsApp):
+   - `WAHA_API_KEY`, `WAHA_DASHBOARD_PASSWORD` e `WHATSAPP_SWAGGER_PASSWORD`: valores longos e diferentes de `troque`. Gere com `uuidgen | tr -d '-'`.
+   - `WAHA_DASHBOARD_USERNAME` e `WHATSAPP_SWAGGER_USERNAME`: `admin` serve.
+   - `WHATSAPP_DEFAULT_ENGINE=WEBJS`, `WAHA_URL=http://localhost:3000`, `WAHA_SESSION=default`, `SITE_URL=https://baratasso.vercel.app/`: deixar como no exemplo.
+   - `GRUPOS_SAUDE_BELEZA`: ficará vazio até o passo 4.
+2. **Subir o WAHA:** `npm run waha` (o compose lê o `.env` da raiz e repassa ao contêiner só as variáveis do WAHA; parar com `npm run waha:stop`). Abrir http://localhost:3000/dashboard, entrar com `WAHA_DASHBOARD_USERNAME`/`PASSWORD`, iniciar a sessão `default` e ler o QR com o **número secundário** (WhatsApp → Aparelhos conectados).
+3. **Criar um grupo de teste** com você e um amigo, tendo o número secundário como membro.
+4. `npm run wpp -- grupos` lista os grupos (`id | nome`); copiar o id `...@g.us` para `GRUPOS_SAUDE_BELEZA` (vários ids separados por vírgula).
+5. `npm run wpp -- teste`, depois `npm run wpp -- enviar`. Só então `npm run wpp -- loop`.
+6. Se o `/groups` ou o envio falharem, o erro impresso traz o HTTP e o corpo da resposta; a engine está em `WHATSAPP_DEFAULT_ENGINE`.
+
+**Comportamento do envio:** produto aleatório com `sent_at` vazio e link de afiliado; um dos 4 templates (no formato do WhatsApp: `*negrito*`, `~riscado~`; sem linha de cupom, o Apify não traz); foto + legenda; "digitando" antes; vários grupos do nicho em sequência com pausa; `sent_at` marcado só após o envio; `loop` respeita 8h-22h. A rotina das 7h recria o banco (e zera `sent_at`) todo dia.
 
 ## Estado atual e pendências (26/11/2026)
 
@@ -266,7 +286,7 @@ Caso o grupo fique grande, é necessário e possível que haja mais de um grupo 
 - **Sessão do ML:** renovar `ML_SSID` quando expirar. Apagar `temp/curl-teste.txt` (tem a sessão inteira) e, depois dos testes, sair e entrar de novo no ML para invalidá-la.
 - **Qualidade da seleção:** revisar descontos muito altos (podem ser "preço antes" inflado), itens fora do nicho e um teto de desconto.
 - **Cupom:** o actor não traz; mensagens usam o preço sem cupom.
-- **Mensagens** (templates da seção 2), **envio no WhatsApp**: não iniciados; entram como novos passos em `scripts/daily.mjs`.
+- **Mensagens** (templates da seção 2), **WhatsApp:** pareamento, lista de grupos e envio de texto testados ao vivo (28/11/2026, engine WEBJS, sessão `Baratasso`). Falta testar ao vivo o envio de foto com legenda (`enviar`) e o `loop`; usar número secundário para o volume. O `loop` é um processo separado, que fica rodando; não entra no `daily` (que termina). Decidir como mantê-lo ligado (terminal, systemd ou VPS).
 - **Publicar o site:** a rotina faz o push do `produtos.json`, mas o `index.html` novo (vitrine dinâmica) ainda precisa ser commitado uma vez à mão no `frontend/`. A Vercel usa a raiz do repositório do site, então o Root Directory deve ficar vazio.
 - **Limpeza:** remover `ml.mjs` (OAuth da API do ML), `scrape.mjs`, o Playwright do `package.json` e `ML_CLIENT_*` do `.env`.
 - **Repositórios:** o da raiz (`mercado-livre/`, `scripts/`, docs) acabou de ser criado, sem commits nem remoto no GitHub; no `frontend/` há alterações por commitar.

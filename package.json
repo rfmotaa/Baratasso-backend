@@ -11,6 +11,9 @@
     "links": "node --no-warnings mercado-livre/src/linkbuilder.mjs",
     "export": "node --no-warnings mercado-livre/src/export.mjs",
     "publish": "node scripts/publicar.mjs",
+    "waha": "docker compose -f whatsapp/docker-compose.yml --env-file .env up -d",
+    "waha:stop": "docker compose -f whatsapp/docker-compose.yml --env-file .env down",
+    "wpp": "node --no-warnings whatsapp/enviar.mjs",
     "daily": "node --no-warnings scripts/daily.mjs"
   },
   "repository": {

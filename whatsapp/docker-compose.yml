@@ -1,0 +1,15 @@
+# WAHA (WhatsApp HTTP API), Core gratuito. Subir (na raiz do projeto): npm run waha    |   Painel/QR: http://localhost:3000/dashboard
+# Lê o .env da raiz (--env-file) e repassa ao contêiner SÓ as variáveis abaixo; o resto do .env (Apify, ML, Vercel) não entra.
+services:
+  waha:
+    image: devlikeapro/waha
+    restart: always
+    ports: ["127.0.0.1:3000:3000"]   # só esta máquina acessa
+    environment:
+      WAHA_API_KEY: ${WAHA_API_KEY:?defina WAHA_API_KEY no .env}
+      WAHA_DASHBOARD_USERNAME: ${WAHA_DASHBOARD_USERNAME:-admin}
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD:?defina WAHA_DASHBOARD_PASSWORD no .env}
+      WHATSAPP_SWAGGER_USERNAME: ${WHATSAPP_SWAGGER_USERNAME:-admin}
+      WHATSAPP_SWAGGER_PASSWORD: ${WHATSAPP_SWAGGER_PASSWORD:?defina WHATSAPP_SWAGGER_PASSWORD no .env}
+      WHATSAPP_DEFAULT_ENGINE: ${WHATSAPP_DEFAULT_ENGINE:-WEBJS}
+    volumes: ["./.sessions:/app/.sessions"]   # sessão pareada; sem isso é preciso ler o QR de novo a cada reinício

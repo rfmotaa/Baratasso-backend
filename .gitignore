@@ -5,3 +5,6 @@ data/
 temp/
 # o site tem repositório próprio (frontend/.git, ligado à Vercel)
 frontend/
+
+# sessão pareada do WhatsApp (equivale à sua conta)
+.sessions/
