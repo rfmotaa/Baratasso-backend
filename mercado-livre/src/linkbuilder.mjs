@@ -40,6 +40,7 @@ for (const [chave, { banco }] of Object.entries(NICHOS)) {
   if (alvo && alvo !== chave) continue;
   const db = new DatabaseSync(DATA + banco);
   const rows = db.prepare(`SELECT url, affiliate_url FROM products ${verificar ? "" : "WHERE affiliate_url IS NULL"} ORDER BY rowid`).all();
+  const total = db.prepare("SELECT COUNT(*) n FROM products").get().n;
   const grava = db.prepare("UPDATE products SET affiliate_url=? WHERE url=?");
   let ok = 0, igual = 0, diferente = 0, erro = 0;
   try {
@@ -59,5 +60,6 @@ for (const [chave, { banco }] of Object.entries(NICHOS)) {
   console.log(verificar
     ? `${chave}: ${rows.length} verificados | iguais ${igual} | diferentes ${diferente} | sem resposta ${erro}`
     : `${chave}: ${ok}/${rows.length} links gerados | sem resposta ${erro}`);
-  if (erro || diferente) process.exitCode = 1;
+  // sem link = produto fora do site e do envio; só aborta se faltar muito (ex.: IP de servidor bloqueado pelo ML)
+  if (erro > total * 0.2 || diferente) process.exitCode = 1;
 }

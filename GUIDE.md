@@ -273,6 +273,13 @@ Tudo fica no `.env` da raiz (fora do git; modelo em `.env.example`).
 
 **Comportamento do envio:** produto aleatório com `sent_at` vazio e link de afiliado; um dos 4 templates (no formato do WhatsApp: `*negrito*`, `~riscado~`; sem linha de cupom, o Apify não traz); foto + legenda; "digitando" antes; vários grupos do nicho em sequência com pausa; `sent_at` marcado só após o envio; `loop` respeita 8h-22h. A rotina das 7h recria o banco (e zera `sent_at`) todo dia.
 
+### Alertas de erro no seu WhatsApp
+
+Se a rotina diária (`daily`) falhar em qualquer passo, ou o `loop` de envio der erro, o número em `ALERTA_WPP` (`.env`, DDI+DDD, só dígitos) recebe uma mensagem com a origem, a hora e o trecho final do erro. Cada origem avisa no máximo 1x por hora (`temp/alertas.json`).
+- Teste: `node whatsapp/alerta.mjs "texto"`.
+- Limite: o aviso sai pelo próprio WAHA. Se o WAHA ou o WhatsApp for o que caiu, não chega nada; olhe `journalctl -u baratasso-loop` e `daily.log`.
+- Não avisa se o `cron` não rodar de todo, nem quando o cookie do ML estiver prestes a expirar (só quando já falhou).
+
 ## Estado atual e pendências (26/11/2026)
 
 **Pronto**

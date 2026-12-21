@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { DATA, TEMP } from "../mercado-livre/src/config.mjs";
 import { NICHOS } from "../mercado-livre/src/nichos.mjs";
+import { alertar } from "./alerta.mjs";
 
 const { WAHA_API_KEY, WAHA_URL = "http://localhost:3000", WAHA_SESSION = "default", SITE_URL = "" } = process.env;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -108,7 +109,8 @@ if (import.meta.main) {
       await sleep(3000);
     }
   } else if (cmd === "grupos") {
-    for (const g of await waha(`/api/${WAHA_SESSION}/groups?exclude=participants`)) console.log(g.id?._serialized ?? g.id ?? g.JID ?? JSON.stringify(g), "|", g.subject ?? g.name ?? g.Name ?? ""); // WEBJS devolve id como objeto {_serialized}
+    const grupos = await waha(`/api/${WAHA_SESSION}/groups?exclude=participants`); // NOWEB devolve objeto {id: grupo}; WEBJS, lista
+    for (const g of Array.isArray(grupos) ? grupos : Object.values(grupos)) console.log(g.id?._serialized ?? g.id ?? g.JID ?? JSON.stringify(g), "|", g.subject ?? g.name ?? g.Name ?? ""); // WEBJS devolve id como objeto {_serialized}
   } else if (cmd === "teste") {
     const chatId = nichos.flatMap(grupos)[0]; if (!chatId) throw new Error("configure GRUPOS_* no .env");
     await waha("/api/sendText", { session: WAHA_SESSION, chatId, text: "✅ Teste do Baratasso: automação conectada." });
@@ -121,12 +123,13 @@ if (import.meta.main) {
     const max = Number(opt("max") ?? Infinity), fim = Date.now() + Number(opt("duracao") ?? Infinity) * 60_000;
     console.log(`loop: intervalo ${INTERVALO.join("-")} min, horário ${HORARIO.join("h-")}h${max < Infinity ? `, máx ${max} envios` : ""}${fim < Infinity ? `, duração ${opt("duracao")} min` : ""}`);
     let n = 0;
+    const falhou = async (e) => { await alertar("envio no WhatsApp (loop)", e); throw e; }; // avisa e deixa o systemd reiniciar o loop
     parar: for (const c of nichos) { // um nicho por vez, para o ritmo valer por grupo
       for (;;) {
         if (n >= max || Date.now() >= fim) break parar;
         const h = new Date().getHours();
         if (h < HORARIO[0] || h >= HORARIO[1]) { console.log("fora do horário; aguardando 10 min"); await sleep(Math.min(600_000, Math.max(0, fim - Date.now()))); continue; }
-        if (!(await enviarUm(c))) { console.log(`${c}: acabaram os produtos do dia`); break; }
+        if (!(await enviarUm(c).catch(falhou))) { console.log(`${c}: acabaram os produtos do dia`); break; }
         n++;
         const espera = rand(...INTERVALO) * 60_000;
         if (n >= max || Date.now() + espera >= fim) break parar; // não espera à toa se o próximo cairia fora do limite
