@@ -5,7 +5,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { DATA } from "./config.mjs";
-import { NICHOS } from "./nichos.mjs";
+import { NICHOS, proibido } from "./nichos.mjs";
 
 const BEST = 30, DEAL = 70, MAX_ITEMS = 300, MAX_USD = 1; // MAX_USD: teto de custo por execução no Apify
 const ACTOR = "gangary~mercado-livre-best-sellers-scraper";
@@ -36,7 +36,8 @@ async function coletar(chave, { categorias, banco }) {
 
   // Pool sem repetição (o mesmo produto aparece no ranking da raiz e da subcategoria); a raiz entra primeiro.
   const pool = new Map();
-  const validos = items.filter((i) => !i.error && i.price != null).sort((a, b) => (b.categoryId === categorias[0]) - (a.categoryId === categorias[0]) || a.position - b.position);
+  const vetados = items.filter((i) => !i.error && proibido(i.title)).length;
+  const validos = items.filter((i) => !i.error && i.price != null && !proibido(i.title)).sort((a, b) => (b.categoryId === categorias[0]) - (a.categoryId === categorias[0]) || a.position - b.position);
   for (const i of validos) { const k = i.productId ?? i.itemId; if (!pool.has(k)) pool.set(k, i); }
   // trava: se o actor falhou/bloqueou e veio pouco, NÃO apaga o banco de ontem
   if (pool.size < (BEST + DEAL) / 2) throw new Error(`só ${pool.size} itens válidos (${erros} com erro); banco de ontem mantido`);
@@ -69,7 +70,7 @@ async function coletar(chave, { categorias, banco }) {
     }
     db.exec("COMMIT");
   } catch (e) { db.exec("ROLLBACK"); throw e; } finally { db.close(); }
-  console.log(`${chave}: ${best.length} mais vendidos + ${deals.length} maiores descontos = ${rows.length}/${BEST + DEAL} | pool ${pool.size} (${items.length} brutos, ${erros} com erro)`);
+  console.log(`${chave}: ${best.length} mais vendidos + ${deals.length} maiores descontos = ${rows.length}/${BEST + DEAL} | pool ${pool.size} (${items.length} brutos, ${erros} com erro, ${vetados} vetados)`);
 }
 
 for (const [chave, nicho] of Object.entries(NICHOS)) {

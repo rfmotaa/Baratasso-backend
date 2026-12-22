@@ -1,6 +1,11 @@
 // Um nicho = uma categoria raiz do ML = um banco SQLite próprio (`banco`), com a tabela rotativa `products`.
 // `categorias`: raiz primeiro, depois as subcategorias cujo ranking de mais vendidos entra no sorteio (IDs de GET /categories/{raiz}).
 // Cada categoria custa ~20 itens no Apify (~US$ 0,03 por coleta). Para abrir um nicho novo, acrescente uma entrada e rode `npm run collect`.
+// Produtos que não divulgamos (adultos/íntimos). Casa no título sem acento e sem maiúsculas; a coleta descarta antes de montar o mix de 100.
+// Para bloquear mais um termo, acrescente aqui (cuidado com falsos positivos: "íntimo" sozinho barraria sabonete íntimo).
+const PROIBIDOS = /camisinha|preservativ|lubrificante(?! ocular)|excitante|vibrador|masturbador|erotic|\bsexo\b|\banal\b/;
+export const proibido = (titulo = "") => PROIBIDOS.test(titulo.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase());
+
 export const NICHOS = {
   saude_beleza: {
     nome: "Beleza e Cuidado Pessoal",
